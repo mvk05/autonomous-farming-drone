@@ -1,0 +1,8 @@
+[console_scripts]
+drone_controller = drone_control.drone_controller:main
+grid_mission = drone_control.grid_mission:main
+health_mapper = drone_control.health_mapper:main
+mission_guard = drone_control.mission_guard:main
+mission_replanner = drone_control.mission_replanner:main
+obstacle_bridge = drone_control.obstacle_bridge:main
+vision_detector = drone_control.vision_detector:main

@@ -1,0 +1,31 @@
+[2.426s] Invoking command in '/home/mvk/drone_ws/src/drone_control': DEBUGINFOD_URLS=https://debuginfod.ubuntu.com PYTHONPATH=/home/mvk/drone_ws/build/drone_control/prefix_override:/home/mvk/.local/lib/python3.12/site-packages/colcon_core/task/python/colcon_distutils_commands:/home/mvk/drone_ws/install/drone_control/lib/python3.12/site-packages:${PYTHONPATH} /usr/bin/python3 -W ignore:setup.py install is deprecated -W ignore:easy_install command is deprecated setup.py egg_info --egg-base ../../build/drone_control build --build-base /home/mvk/drone_ws/build/drone_control/build install --record /home/mvk/drone_ws/build/drone_control/install.log --install-scripts $base/lib/drone_control --single-version-externally-managed install_data
+[3.085s] running egg_info
+[3.132s] writing ../../build/drone_control/drone_control.egg-info/PKG-INFO
+[3.133s] writing dependency_links to ../../build/drone_control/drone_control.egg-info/dependency_links.txt
+[3.133s] writing entry points to ../../build/drone_control/drone_control.egg-info/entry_points.txt
+[3.137s] writing requirements to ../../build/drone_control/drone_control.egg-info/requires.txt
+[3.138s] writing top-level names to ../../build/drone_control/drone_control.egg-info/top_level.txt
+[3.233s] reading manifest file '../../build/drone_control/drone_control.egg-info/SOURCES.txt'
+[3.235s] writing manifest file '../../build/drone_control/drone_control.egg-info/SOURCES.txt'
+[3.236s] running build
+[3.236s] running build_py
+[3.236s] copying drone_control/preflight.py -> /home/mvk/drone_ws/build/drone_control/build/lib/drone_control
+[3.237s] copying drone_control/drone_controller.py -> /home/mvk/drone_ws/build/drone_control/build/lib/drone_control
+[3.237s] copying drone_control/coverage_mission.py -> /home/mvk/drone_ws/build/drone_control/build/lib/drone_control
+[3.238s] running install
+[3.254s] running install_lib
+[3.310s] copying /home/mvk/drone_ws/build/drone_control/build/lib/drone_control/preflight.py -> /home/mvk/drone_ws/install/drone_control/lib/python3.12/site-packages/drone_control
+[3.311s] copying /home/mvk/drone_ws/build/drone_control/build/lib/drone_control/drone_controller.py -> /home/mvk/drone_ws/install/drone_control/lib/python3.12/site-packages/drone_control
+[3.311s] copying /home/mvk/drone_ws/build/drone_control/build/lib/drone_control/coverage_mission.py -> /home/mvk/drone_ws/install/drone_control/lib/python3.12/site-packages/drone_control
+[3.315s] byte-compiling /home/mvk/drone_ws/install/drone_control/lib/python3.12/site-packages/drone_control/preflight.py to preflight.cpython-312.pyc
+[3.319s] byte-compiling /home/mvk/drone_ws/install/drone_control/lib/python3.12/site-packages/drone_control/drone_controller.py to drone_controller.cpython-312.pyc
+[3.323s] byte-compiling /home/mvk/drone_ws/install/drone_control/lib/python3.12/site-packages/drone_control/coverage_mission.py to coverage_mission.cpython-312.pyc
+[3.325s] running install_data
+[3.326s] running install_egg_info
+[3.378s] removing '/home/mvk/drone_ws/install/drone_control/lib/python3.12/site-packages/drone_control-0.0.0-py3.12.egg-info' (and everything under it)
+[3.378s] Copying ../../build/drone_control/drone_control.egg-info to /home/mvk/drone_ws/install/drone_control/lib/python3.12/site-packages/drone_control-0.0.0-py3.12.egg-info
+[3.382s] running install_scripts
+[3.695s] Installing coverage_mission script to /home/mvk/drone_ws/install/drone_control/lib/drone_control
+[3.695s] Installing drone_controller script to /home/mvk/drone_ws/install/drone_control/lib/drone_control
+[3.696s] writing list of installed files to '/home/mvk/drone_ws/build/drone_control/install.log'
+[3.807s] Invoked command in '/home/mvk/drone_ws/src/drone_control' returned '0': DEBUGINFOD_URLS=https://debuginfod.ubuntu.com PYTHONPATH=/home/mvk/drone_ws/build/drone_control/prefix_override:/home/mvk/.local/lib/python3.12/site-packages/colcon_core/task/python/colcon_distutils_commands:/home/mvk/drone_ws/install/drone_control/lib/python3.12/site-packages:${PYTHONPATH} /usr/bin/python3 -W ignore:setup.py install is deprecated -W ignore:easy_install command is deprecated setup.py egg_info --egg-base ../../build/drone_control build --build-base /home/mvk/drone_ws/build/drone_control/build install --record /home/mvk/drone_ws/build/drone_control/install.log --install-scripts $base/lib/drone_control --single-version-externally-managed install_data

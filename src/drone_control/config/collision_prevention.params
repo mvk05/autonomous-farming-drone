@@ -1,0 +1,18 @@
+# PX4 Collision Prevention config, fed by obstacle_bridge.py's OBSTACLE_DISTANCE
+# messages. Only takes effect in manual Position mode (see src/lib/collision_prevention
+# in PX4-Autopilot) -- useful for hardware bring-up/manual test flights. Does NOT
+# protect AUTO missions; mission_guard.py handles that separately.
+#
+# Load from the PX4 shell with:
+#   param load /path/to/collision_prevention.params
+# or import via QGroundControl > Vehicle Setup > Parameters > Tools > Load from file.
+#
+# CP_DIST default is -1 (disabled) in stock PX4 -- set here to
+# mission_guard.py's SAFETY_DISTANCE_M for consistency between the two safety
+# layers. CP_DELAY/CP_GUIDE_ANG/CP_GO_NO_DATA left at PX4's own defaults.
+#
+# Vehicle-Id	Component-Id	Name	Value	Type
+1	1	CP_DIST	3.000000	9
+1	1	CP_DELAY	0.400000	9
+1	1	CP_GUIDE_ANG	30.000000	9
+1	1	CP_GO_NO_DATA	0.000000	6

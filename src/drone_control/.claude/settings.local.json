@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(pstree -p 376237)",
+      "Bash(dmesg)",
+      "Bash(journalctl --since \"20 min ago\")",
+      "Bash(find / -maxdepth 3 -iname 'PX4-Autopilot*')",
+      "Bash(find / -maxdepth 4 -iname '*gazebo*world*')",
+      "Bash(python3 -c \"import mavsdk; print\\(mavsdk.__file__\\)\")",
+      "Bash(ros2 pkg *)",
+      "Bash(python3 -c \"import cv_bridge\")"
+    ]
+  }
+}

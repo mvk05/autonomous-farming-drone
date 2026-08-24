@@ -1,0 +1,146 @@
+#!/usr/bin/env python3
+"""NDVI computation from a red-band image and a NIR-band image.
+
+Camera-agnostic: works with any red/NIR image pair, whether that's a DIY
+NoIR + bandpass filter rig or a survey-grade multispectral camera later on.
+Capture/trigger code (camera-specific) is not part of this module.
+"""
+
+import argparse
+
+import cv2
+import numpy as np
+
+
+def _edge_map(gray: np.ndarray) -> np.ndarray:
+    """Gradient-magnitude map, used so registration survives contrast flips
+    (vegetation is dark in red but bright in NIR, so raw-intensity
+    correlation between the two bands can be poor even when well aligned;
+    edges still line up in both bands)."""
+    gray = gray.astype(np.float32)
+    gx = cv2.Sobel(gray, cv2.CV_32F, 1, 0, ksize=3)
+    gy = cv2.Sobel(gray, cv2.CV_32F, 0, 1, ksize=3)
+    mag = cv2.magnitude(gx, gy)
+    return cv2.normalize(mag, None, 0, 255, cv2.NORM_MINMAX)
+
+
+def align_nir_to_red(red_gray: np.ndarray, nir_gray: np.ndarray) -> np.ndarray:
+    """Warp the NIR image onto the red camera's frame.
+
+    Two separate camera bodies never share an optical center, so raw pixels
+    won't line up even if both point the same direction. ECC recovers an
+    affine warp that maximizes correlation between edge maps of the two
+    images, which works regardless of the exact baseline/lens offset.
+    """
+    warp_matrix = np.eye(2, 3, dtype=np.float32)
+    criteria = (cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_COUNT, 200, 1e-6)
+    _, warp_matrix = cv2.findTransformECC(
+        _edge_map(red_gray),
+        _edge_map(nir_gray),
+        warp_matrix,
+        cv2.MOTION_AFFINE,
+        criteria,
+    )
+    return cv2.warpAffine(
+        nir_gray,
+        warp_matrix,
+        (red_gray.shape[1], red_gray.shape[0]),
+        flags=cv2.INTER_LINEAR + cv2.WARP_INVERSE_MAP,
+    )
+
+
+def compute_ndvi(red: np.ndarray, nir: np.ndarray) -> np.ndarray:
+    """NDVI = (NIR - RED) / (NIR + RED), in float32 over [-1, 1]."""
+    red = red.astype(np.float32)
+    nir = nir.astype(np.float32)
+    denom = nir + red
+    denom[denom == 0] = 1e-6
+    return (nir - red) / denom
+
+
+def _build_red_green_lut() -> np.ndarray:
+    lut = np.zeros((256, 1, 3), dtype=np.uint8)
+    for i in range(256):
+        t = i / 255.0
+        lut[i, 0] = (0, int(255 * t), int(255 * (1 - t)))  # BGR: red -> green
+    return lut
+
+
+_RED_GREEN_LUT = _build_red_green_lut()
+
+
+def ndvi_to_heatmap(ndvi: np.ndarray) -> np.ndarray:
+    """Map NDVI [-1, 1] to a red(stressed)-to-green(healthy) BGR image."""
+    normalized = ((ndvi + 1.0) / 2.0 * 255).clip(0, 255).astype(np.uint8)
+    return cv2.applyColorMap(normalized, _RED_GREEN_LUT)
+
+
+def split_rgn_channels(bgr_image: np.ndarray) -> tuple:
+    """Naive, UNCALIBRATED split of a MAPIR RGN-filter image into red/NIR bands.
+
+    Single-sensor RGN cameras (e.g. MAPIR Survey3 RGN) don't need align_nir_to_red()
+    -- one shutter press, one optical path, so red and NIR are already pixel-aligned
+    within the same file. But per MAPIR's own documentation, the raw channels are
+    NOT a clean split: the red channel is actually Red+NIR contaminated, the green
+    channel is Green+NIR contaminated, and only the blue-position channel is pure
+    NIR. Properly separating true red/NIR requires per-camera sensor-response
+    calibration (MAPIR's calibration target + MCC software, or equivalent
+    coefficients) that isn't available in this codebase. This function does the
+    naive split anyway (red channel as-is, blue-position channel as NIR) so the
+    rest of the pipeline (compute_ndvi/ndvi_to_heatmap) can be exercised end to
+    end, but the result is NOT scientifically valid NDVI -- see the runtime
+    warning in main().
+    """
+    red = bgr_image[:, :, 2]
+    nir = bgr_image[:, :, 0]
+    return red, nir
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    subparsers = parser.add_subparsers(dest="mode", required=True)
+
+    dual_parser = subparsers.add_parser(
+        "dual", help="Two separate camera bodies (e.g. a DIY NoIR + bandpass filter rig)"
+    )
+    dual_parser.add_argument("red_image", help="Path to the red-band (visible) image")
+    dual_parser.add_argument("nir_image", help="Path to the NIR-band image")
+    dual_parser.add_argument("output", help="Path to write the NDVI heatmap PNG")
+
+    rgn_parser = subparsers.add_parser(
+        "rgn", help="Single-sensor RGN camera (e.g. MAPIR Survey3 RGN) -- see split_rgn_channels() caveats"
+    )
+    rgn_parser.add_argument("rgn_image", help="Path to the single RGN-filter image")
+    rgn_parser.add_argument("output", help="Path to write the NDVI heatmap PNG")
+
+    args = parser.parse_args()
+
+    if args.mode == "dual":
+        red = cv2.imread(args.red_image, cv2.IMREAD_GRAYSCALE)
+        nir = cv2.imread(args.nir_image, cv2.IMREAD_GRAYSCALE)
+        if red is None or nir is None:
+            raise SystemExit("Could not read one of the input images")
+        nir = align_nir_to_red(red, nir)
+    else:
+        bgr_image = cv2.imread(args.rgn_image, cv2.IMREAD_COLOR)
+        if bgr_image is None:
+            raise SystemExit("Could not read the RGN input image")
+        print(
+            "WARNING: naive/uncalibrated channel split -- MAPIR's raw RGN channels "
+            "are contaminated (red channel is Red+NIR, not pure red). This is NOT "
+            "scientifically valid NDVI until proper sensor-response calibration is "
+            "applied (MAPIR calibration target + MCC software). Useful for "
+            "exercising the pipeline shape only."
+        )
+        red, nir = split_rgn_channels(bgr_image)
+
+    ndvi = compute_ndvi(red, nir)
+    heatmap = ndvi_to_heatmap(ndvi)
+
+    cv2.imwrite(args.output, heatmap)
+    print(f"Mean NDVI: {ndvi.mean():.3f}")
+    print(f"Wrote heatmap to {args.output}")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,71 @@
+[1.965s] Invoking command in '/home/mvk/drone_ws/src/drone_control': DEBUGINFOD_URLS=https://debuginfod.ubuntu.com PYTHONPATH=/home/mvk/drone_ws/build/drone_control/prefix_override:/home/mvk/.local/lib/python3.12/site-packages/colcon_core/task/python/colcon_distutils_commands:/home/mvk/drone_ws/install/drone_control/lib/python3.12/site-packages:${PYTHONPATH} /usr/bin/python3 -W ignore:setup.py install is deprecated -W ignore:easy_install command is deprecated setup.py egg_info --egg-base ../../build/drone_control build --build-base /home/mvk/drone_ws/build/drone_control/build install --record /home/mvk/drone_ws/build/drone_control/install.log --install-scripts $base/lib/drone_control --single-version-externally-managed install_data
+[2.601s] running egg_info
+[2.601s] creating ../../build/drone_control/drone_control.egg-info
+[2.647s] writing ../../build/drone_control/drone_control.egg-info/PKG-INFO
+[2.649s] writing dependency_links to ../../build/drone_control/drone_control.egg-info/dependency_links.txt
+[2.649s] writing entry points to ../../build/drone_control/drone_control.egg-info/entry_points.txt
+[2.649s] writing requirements to ../../build/drone_control/drone_control.egg-info/requires.txt
+[2.649s] writing top-level names to ../../build/drone_control/drone_control.egg-info/top_level.txt
+[2.649s] writing manifest file '../../build/drone_control/drone_control.egg-info/SOURCES.txt'
+[2.744s] reading manifest file '../../build/drone_control/drone_control.egg-info/SOURCES.txt'
+[2.746s] writing manifest file '../../build/drone_control/drone_control.egg-info/SOURCES.txt'
+[2.746s] running build
+[2.747s] running build_py
+[2.747s] creating /home/mvk/drone_ws/build/drone_control/build
+[2.747s] creating /home/mvk/drone_ws/build/drone_control/build/lib
+[2.747s] creating /home/mvk/drone_ws/build/drone_control/build/lib/drone_control
+[2.748s] copying drone_control/vision_detector.py -> /home/mvk/drone_ws/build/drone_control/build/lib/drone_control
+[2.748s] copying drone_control/preflight.py -> /home/mvk/drone_ws/build/drone_control/build/lib/drone_control
+[2.748s] copying drone_control/health_mapper.py -> /home/mvk/drone_ws/build/drone_control/build/lib/drone_control
+[2.748s] copying drone_control/mission_replanner.py -> /home/mvk/drone_ws/build/drone_control/build/lib/drone_control
+[2.748s] copying drone_control/mission_guard.py -> /home/mvk/drone_ws/build/drone_control/build/lib/drone_control
+[2.749s] copying drone_control/__init__.py -> /home/mvk/drone_ws/build/drone_control/build/lib/drone_control
+[2.749s] copying drone_control/obstacle_bridge.py -> /home/mvk/drone_ws/build/drone_control/build/lib/drone_control
+[2.749s] copying drone_control/drone_controller.py -> /home/mvk/drone_ws/build/drone_control/build/lib/drone_control
+[2.749s] copying drone_control/ndvi_pipeline.py -> /home/mvk/drone_ws/build/drone_control/build/lib/drone_control
+[2.750s] copying drone_control/grid_mission.py -> /home/mvk/drone_ws/build/drone_control/build/lib/drone_control
+[2.750s] running install
+[2.764s] running install_lib
+[2.811s] creating /home/mvk/drone_ws/install/drone_control/lib/python3.12/site-packages/drone_control
+[2.812s] copying /home/mvk/drone_ws/build/drone_control/build/lib/drone_control/vision_detector.py -> /home/mvk/drone_ws/install/drone_control/lib/python3.12/site-packages/drone_control
+[2.812s] copying /home/mvk/drone_ws/build/drone_control/build/lib/drone_control/preflight.py -> /home/mvk/drone_ws/install/drone_control/lib/python3.12/site-packages/drone_control
+[2.812s] copying /home/mvk/drone_ws/build/drone_control/build/lib/drone_control/health_mapper.py -> /home/mvk/drone_ws/install/drone_control/lib/python3.12/site-packages/drone_control
+[2.812s] copying /home/mvk/drone_ws/build/drone_control/build/lib/drone_control/mission_replanner.py -> /home/mvk/drone_ws/install/drone_control/lib/python3.12/site-packages/drone_control
+[2.813s] copying /home/mvk/drone_ws/build/drone_control/build/lib/drone_control/mission_guard.py -> /home/mvk/drone_ws/install/drone_control/lib/python3.12/site-packages/drone_control
+[2.813s] copying /home/mvk/drone_ws/build/drone_control/build/lib/drone_control/__init__.py -> /home/mvk/drone_ws/install/drone_control/lib/python3.12/site-packages/drone_control
+[2.813s] copying /home/mvk/drone_ws/build/drone_control/build/lib/drone_control/obstacle_bridge.py -> /home/mvk/drone_ws/install/drone_control/lib/python3.12/site-packages/drone_control
+[2.814s] copying /home/mvk/drone_ws/build/drone_control/build/lib/drone_control/drone_controller.py -> /home/mvk/drone_ws/install/drone_control/lib/python3.12/site-packages/drone_control
+[2.814s] copying /home/mvk/drone_ws/build/drone_control/build/lib/drone_control/ndvi_pipeline.py -> /home/mvk/drone_ws/install/drone_control/lib/python3.12/site-packages/drone_control
+[2.814s] copying /home/mvk/drone_ws/build/drone_control/build/lib/drone_control/grid_mission.py -> /home/mvk/drone_ws/install/drone_control/lib/python3.12/site-packages/drone_control
+[2.815s] byte-compiling /home/mvk/drone_ws/install/drone_control/lib/python3.12/site-packages/drone_control/vision_detector.py to vision_detector.cpython-312.pyc
+[2.818s] byte-compiling /home/mvk/drone_ws/install/drone_control/lib/python3.12/site-packages/drone_control/preflight.py to preflight.cpython-312.pyc
+[2.820s] byte-compiling /home/mvk/drone_ws/install/drone_control/lib/python3.12/site-packages/drone_control/health_mapper.py to health_mapper.cpython-312.pyc
+[2.823s] byte-compiling /home/mvk/drone_ws/install/drone_control/lib/python3.12/site-packages/drone_control/mission_replanner.py to mission_replanner.cpython-312.pyc
+[2.825s] byte-compiling /home/mvk/drone_ws/install/drone_control/lib/python3.12/site-packages/drone_control/mission_guard.py to mission_guard.cpython-312.pyc
+[2.827s] byte-compiling /home/mvk/drone_ws/install/drone_control/lib/python3.12/site-packages/drone_control/__init__.py to __init__.cpython-312.pyc
+[2.827s] byte-compiling /home/mvk/drone_ws/install/drone_control/lib/python3.12/site-packages/drone_control/obstacle_bridge.py to obstacle_bridge.cpython-312.pyc
+[2.828s] byte-compiling /home/mvk/drone_ws/install/drone_control/lib/python3.12/site-packages/drone_control/drone_controller.py to drone_controller.cpython-312.pyc
+[2.830s] byte-compiling /home/mvk/drone_ws/install/drone_control/lib/python3.12/site-packages/drone_control/ndvi_pipeline.py to ndvi_pipeline.cpython-312.pyc
+[2.832s] byte-compiling /home/mvk/drone_ws/install/drone_control/lib/python3.12/site-packages/drone_control/grid_mission.py to grid_mission.cpython-312.pyc
+[2.835s] running install_data
+[2.835s] creating /home/mvk/drone_ws/install/drone_control/share/ament_index
+[2.835s] creating /home/mvk/drone_ws/install/drone_control/share/ament_index/resource_index
+[2.835s] creating /home/mvk/drone_ws/install/drone_control/share/ament_index/resource_index/packages
+[2.836s] copying resource/drone_control -> /home/mvk/drone_ws/install/drone_control/share/ament_index/resource_index/packages
+[2.836s] copying package.xml -> /home/mvk/drone_ws/install/drone_control/share/drone_control
+[2.836s] creating /home/mvk/drone_ws/install/drone_control/share/drone_control/launch
+[2.836s] copying launch/obstacle_avoidance.launch.py -> /home/mvk/drone_ws/install/drone_control/share/drone_control/launch
+[2.837s] copying launch/survey.launch.py -> /home/mvk/drone_ws/install/drone_control/share/drone_control/launch
+[2.837s] copying launch/replan.launch.py -> /home/mvk/drone_ws/install/drone_control/share/drone_control/launch
+[2.837s] running install_egg_info
+[2.888s] Copying ../../build/drone_control/drone_control.egg-info to /home/mvk/drone_ws/install/drone_control/lib/python3.12/site-packages/drone_control-0.0.0-py3.12.egg-info
+[2.890s] running install_scripts
+[3.196s] Installing drone_controller script to /home/mvk/drone_ws/install/drone_control/lib/drone_control
+[3.196s] Installing grid_mission script to /home/mvk/drone_ws/install/drone_control/lib/drone_control
+[3.196s] Installing health_mapper script to /home/mvk/drone_ws/install/drone_control/lib/drone_control
+[3.197s] Installing mission_guard script to /home/mvk/drone_ws/install/drone_control/lib/drone_control
+[3.197s] Installing mission_replanner script to /home/mvk/drone_ws/install/drone_control/lib/drone_control
+[3.197s] Installing obstacle_bridge script to /home/mvk/drone_ws/install/drone_control/lib/drone_control
+[3.197s] Installing vision_detector script to /home/mvk/drone_ws/install/drone_control/lib/drone_control
+[3.198s] writing list of installed files to '/home/mvk/drone_ws/build/drone_control/install.log'
+[3.291s] Invoked command in '/home/mvk/drone_ws/src/drone_control' returned '0': DEBUGINFOD_URLS=https://debuginfod.ubuntu.com PYTHONPATH=/home/mvk/drone_ws/build/drone_control/prefix_override:/home/mvk/.local/lib/python3.12/site-packages/colcon_core/task/python/colcon_distutils_commands:/home/mvk/drone_ws/install/drone_control/lib/python3.12/site-packages:${PYTHONPATH} /usr/bin/python3 -W ignore:setup.py install is deprecated -W ignore:easy_install command is deprecated setup.py egg_info --egg-base ../../build/drone_control build --build-base /home/mvk/drone_ws/build/drone_control/build install --record /home/mvk/drone_ws/build/drone_control/install.log --install-scripts $base/lib/drone_control --single-version-externally-managed install_data

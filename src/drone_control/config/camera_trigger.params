@@ -1,0 +1,16 @@
+# PX4 camera_trigger driver config for the MAPIR Survey3 (RGN), triggered via its
+# HDMI PWM trigger cable into a Pixhawk AUX port. See src/drivers/camera_trigger in
+# PX4-Autopilot for the full param reference.
+#
+# Load from the PX4 shell with:
+#   param load /path/to/camera_trigger.params
+# or import via QGroundControl > Vehicle Setup > Parameters > Tools > Load from file.
+#
+# TRIG_PWM_SHOOT, TRIG_PWM_NEUTRAL, TRIG_ACT_TIME and TRIG_POLARITY are intentionally
+# left at PX4 defaults below -- these need to be measured/tuned against the actual
+# MAPIR HDMI trigger cable during hardware bring-up, not guessed at here.
+#
+# Vehicle-Id	Component-Id	Name	Value	Type
+1	1	TRIG_INTERFACE	4.000000	6
+1	1	TRIG_MODE	4.000000	6
+1	1	TRIG_DISTANCE	5.000000	9

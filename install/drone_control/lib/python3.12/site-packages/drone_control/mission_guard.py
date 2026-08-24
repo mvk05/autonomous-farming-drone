@@ -1,0 +1,118 @@
+#!/usr/bin/env python3
+"""Pause/resume the active AUTO mission when an obstacle gets too close ahead.
+
+PX4's own Collision Prevention module (see obstacle_bridge.py) does NOT apply
+to AUTO missions -- confirmed by reading PX4's source directly: CollisionPrevention
+is only referenced from FlightTaskManualPosition (manual, pilot-in-the-loop
+Position mode), never from any Mission/Auto flight task. So feeding
+OBSTACLE_DISTANCE alone does not protect grid_mission or mission_replanner at
+all -- this node is what actually does that, by watching the same lidar data
+and directly pausing/resuming the mission via MAVSDK when something is too close.
+
+Same hardware assumption as obstacle_bridge.py: a forward-facing, 360-degree
+sensor_msgs/LaserScan on '/scan'. Needs its own PX4 mavlink instance, separate
+from grid_mission (14580), vision_detector (14280), and obstacle_bridge's raw
+pymavlink link (14330) -- see obstacle_bridge.py's docstring for the SITL
+`mavlink start` setup, and config/mavlink-router.conf for the real-hardware
+equivalent (single UART fanned out to all these ports, this one included as
+`mission_guard` on 14430).
+"""
+
+import asyncio
+import math
+import threading
+
+import rclpy
+from rclpy.node import Node
+from sensor_msgs.msg import LaserScan
+
+from drone_control.drone_controller import connect_and_prepare
+from drone_control.obstacle_bridge import (
+    LIDAR_SCAN_TOPIC,
+    OBSTACLE_INCREMENT_DEG,
+    laserscan_to_sectors,
+)
+
+MISSION_GUARD_CONNECTION_URL = "udpout://127.0.0.1:14430"
+
+SAFETY_DISTANCE_M = 3.0           # untuned placeholder -- flagged for real tuning
+FORWARD_CONE_HALF_WIDTH_DEG = 30  # matches PX4's own CP_GUIDE_ANG default, as a reasonable anchor
+POLL_INTERVAL_S = 0.2
+
+
+def closest_forward_obstacle_cm(sectors: list, half_width_deg: float = FORWARD_CONE_HALF_WIDTH_DEG,
+                                 sector_width_deg: float = OBSTACLE_INCREMENT_DEG) -> int:
+    """Minimum distance among sectors within the forward safety cone, wrapping
+    around the 0/360 boundary (sector 0 = straight ahead)."""
+    sector_count = len(sectors)
+    half_width_sectors = math.ceil(half_width_deg / sector_width_deg)
+    return min(
+        sectors[i % sector_count]
+        for i in range(-half_width_sectors, half_width_sectors + 1)
+    )
+
+
+class MissionGuardNode(Node):
+    def __init__(self):
+        super().__init__('mission_guard')
+        self.get_logger().info("Mission guard node started.")
+        self.get_logger().warn(
+            "PX4's Collision Prevention does not apply to AUTO missions -- this node "
+            f"is what actually pauses/resumes the mission when something is within "
+            f"{SAFETY_DISTANCE_M}m ahead."
+        )
+
+        self._closest_forward_cm = None
+        self._paused_by_guard = False
+
+        self.create_subscription(LaserScan, LIDAR_SCAN_TOPIC, self._on_scan, 10)
+
+        self._mavsdk_thread = threading.Thread(target=self._run_mavsdk_loop, daemon=True)
+        self._mavsdk_thread.start()
+
+    def _on_scan(self, msg: LaserScan) -> None:
+        sectors = laserscan_to_sectors(msg.ranges, msg.angle_min, msg.angle_increment)
+        self._closest_forward_cm = closest_forward_obstacle_cm(sectors)
+
+    def _run_mavsdk_loop(self):
+        asyncio.run(self._mavsdk_main())
+
+    async def _mavsdk_main(self):
+        drone = await connect_and_prepare(self, MISSION_GUARD_CONNECTION_URL)
+        safety_distance_cm = SAFETY_DISTANCE_M * 100
+
+        while rclpy.ok():
+            await asyncio.sleep(POLL_INTERVAL_S)
+
+            if self._closest_forward_cm is None:
+                continue  # no scan data yet
+
+            too_close = self._closest_forward_cm < safety_distance_cm
+
+            if too_close and not self._paused_by_guard:
+                self.get_logger().warn(
+                    f"Obstacle {self._closest_forward_cm / 100:.1f}m ahead -- pausing mission."
+                )
+                await drone.mission.pause_mission()
+                self._paused_by_guard = True
+            elif not too_close and self._paused_by_guard:
+                self.get_logger().info("Path clear -- resuming mission.")
+                await drone.mission.start_mission()
+                self._paused_by_guard = False
+
+
+def main(args=None):
+    rclpy.init(args=args)
+    node = MissionGuardNode()
+
+    try:
+        rclpy.spin(node)
+    except KeyboardInterrupt:
+        node.get_logger().warn("Mission guard interrupted by user.")
+    finally:
+        node.destroy_node()
+        rclpy.shutdown()
+
+
+if __name__ == '__main__':
+    main()
