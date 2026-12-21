@@ -2,13 +2,23 @@
 """Detect crop-stress indicators (yellowing/browning) from the live camera feed
 and publish GPS-tagged detections for health_mapper to consume.
 
-Classical-CV Phase 1: HSV color thresholding, not a trained model. YOLOv8 is a
-planned drop-in replacement for detect_stress() once this pipeline shape is
-proven -- the capture/publish/tagging plumbing around it won't need to change.
+Classical-CV Phase 1 (_detect_stress_classical): HSV color thresholding, not
+a trained model. detect_stress() is the dispatcher -- it uses a YOLOv8 model
+instead when STRESS_MODEL_WEIGHTS_PATH is set to real trained weights,
+falling back to the classical detector otherwise (missing path, missing
+weights file, or the ultralytics package not installed).
+
+IMPORTANT: no trained weights ship with this codebase, and none are expected
+to exist yet -- there is no labeled crop-stress dataset to train on. This is
+plumbing only: the swap-in point so a real model can be dropped in later via
+one config value, without the capture/publish/tagging code around it
+changing. STRESS_MODEL_WEIGHTS_PATH unset (the current default) means every
+real deployment today still runs the classical detector, exactly as before.
 """
 
 import asyncio
 import json
+import os
 import threading
 import time
 
@@ -19,6 +29,19 @@ from rclpy.node import Node
 from std_msgs.msg import String
 
 from drone_control.drone_controller import connect_and_prepare
+
+# Path to trained YOLOv8 weights (.pt). Unset/empty by default -- see module
+# docstring. Settable via env var so a Jetson deployment can point at a real
+# model file without a code change once one exists.
+STRESS_MODEL_WEIGHTS_PATH = os.environ.get("DRONE_STRESS_MODEL_WEIGHTS", "")
+
+# YOLO detections below this confidence are discarded, same role as
+# MIN_STRESS_AREA_PX for the classical detector (suppress low-quality noise).
+YOLO_MIN_CONFIDENCE = 0.4
+
+_yolo_model = None          # lazily loaded, cached -- see _get_yolo_model()
+_yolo_load_attempted = False
+_yolo_load_warned = False
 
 # Separate mavlink instance from grid_mission.py's 14580, so both nodes can hold
 # independent MAVSDK connections to PX4 at once (SITL only tolerates one client
@@ -69,7 +92,77 @@ def build_camera_pipeline(width: int = CAMERA_WIDTH, height: int = CAMERA_HEIGHT
     )
 
 
+def _get_yolo_model():
+    """Lazily load and cache the configured YOLOv8 model, if any. Returns
+    None (never raises) if no weights are configured, the file doesn't
+    exist, or the ultralytics package isn't installed -- any of those just
+    means detect_stress() falls back to the classical detector."""
+    global _yolo_model, _yolo_load_attempted, _yolo_load_warned
+
+    if _yolo_model is not None or _yolo_load_attempted:
+        return _yolo_model
+    _yolo_load_attempted = True
+
+    if not STRESS_MODEL_WEIGHTS_PATH:
+        return None
+    if not os.path.exists(STRESS_MODEL_WEIGHTS_PATH):
+        if not _yolo_load_warned:
+            print(f"WARNING: DRONE_STRESS_MODEL_WEIGHTS={STRESS_MODEL_WEIGHTS_PATH!r} "
+                  f"does not exist -- falling back to the classical HSV detector.")
+            _yolo_load_warned = True
+        return None
+
+    try:
+        from ultralytics import YOLO
+    except ImportError:
+        if not _yolo_load_warned:
+            print("WARNING: STRESS_MODEL_WEIGHTS_PATH is set but the 'ultralytics' "
+                  "package isn't installed (pip install ultralytics) -- falling back "
+                  "to the classical HSV detector.")
+            _yolo_load_warned = True
+        return None
+
+    _yolo_model = YOLO(STRESS_MODEL_WEIGHTS_PATH)
+    return _yolo_model
+
+
+def _detect_stress_yolo(frame: np.ndarray, model) -> list[dict]:
+    """Run a loaded YOLOv8 model and adapt its boxes to the same per-region
+    dict shape _detect_stress_classical() returns, so health_mapper and
+    everything downstream of detect_stress() doesn't need to know which
+    detector produced a given detection.
+
+    severity comes from the model's own confidence score, consistent with
+    _detect_stress_classical's severity being "how sure is this really
+    stressed", not a class label.
+    """
+    results = model(frame, verbose=False)[0]
+    detections = []
+    for box in results.boxes:
+        confidence = float(box.conf[0])
+        if confidence < YOLO_MIN_CONFIDENCE:
+            continue
+        x1, y1, x2, y2 = (float(v) for v in box.xyxy[0])
+        detections.append({
+            "pixel_x": int((x1 + x2) / 2),
+            "pixel_y": int((y1 + y2) / 2),
+            "area_px": float((x2 - x1) * (y2 - y1)),
+            "severity": confidence,
+        })
+    return detections
+
+
 def detect_stress(frame: np.ndarray) -> list[dict]:
+    """Find stressed regions in a BGR frame -- dispatches to a trained
+    YOLOv8 model if STRESS_MODEL_WEIGHTS_PATH is configured and loadable,
+    otherwise the classical HSV detector (see module docstring)."""
+    model = _get_yolo_model()
+    if model is not None:
+        return _detect_stress_yolo(frame, model)
+    return _detect_stress_classical(frame)
+
+
+def _detect_stress_classical(frame: np.ndarray) -> list[dict]:
     """Find yellow/brown (stressed) regions within vegetation in a BGR frame.
 
     Returns one dict per detected region: pixel_x, pixel_y (centroid),

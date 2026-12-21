@@ -39,3 +39,59 @@ def test_small_stress_patch_below_area_floor_is_ignored():
     frame[50:60, 50:60] = STRESSED_YELLOW_BGR
 
     assert detect_stress(frame) == []
+
+
+def test_detect_stress_falls_back_to_classical_when_no_model_configured():
+    import drone_control.vision_detector as vd
+    assert vd._get_yolo_model() is None  # default: STRESS_MODEL_WEIGHTS_PATH unset
+
+
+def test_detect_stress_falls_back_when_configured_weights_file_is_missing(monkeypatch):
+    import drone_control.vision_detector as vd
+    monkeypatch.setattr(vd, "STRESS_MODEL_WEIGHTS_PATH", "/nonexistent/weights.pt")
+    monkeypatch.setattr(vd, "_yolo_model", None)
+    monkeypatch.setattr(vd, "_yolo_load_attempted", False)
+
+    assert vd._get_yolo_model() is None
+    # Falls through to the classical detector -- same result as with no
+    # model configured at all, never raises.
+    frame = make_frame()
+    assert detect_stress(frame) == []
+
+
+def test_detect_stress_yolo_adapts_boxes_to_the_classical_detection_shape():
+    """Exercises _detect_stress_yolo's box->dict adaptation directly with a
+    fake model object, since no real trained weights exist to load a real
+    YOLO model in this test environment (see vision_detector.py's module
+    docstring)."""
+    import numpy as np
+    from drone_control.vision_detector import _detect_stress_yolo
+
+    class _FakeBox:
+        def __init__(self, xyxy, conf):
+            self.xyxy = [np.array(xyxy, dtype=np.float32)]
+            self.conf = [conf]
+
+    class _FakeResult:
+        def __init__(self, boxes):
+            self.boxes = boxes
+
+    class _FakeModel:
+        def __init__(self, boxes):
+            self._boxes = boxes
+
+        def __call__(self, frame, verbose=False):
+            return [_FakeResult(self._boxes)]
+
+    model = _FakeModel([
+        _FakeBox((10, 20, 30, 60), conf=0.9),   # above YOLO_MIN_CONFIDENCE
+        _FakeBox((0, 0, 5, 5), conf=0.1),        # below threshold -- excluded
+    ])
+
+    detections = _detect_stress_yolo(make_frame(), model)
+
+    assert len(detections) == 1
+    assert detections[0]["pixel_x"] == 20   # (10+30)/2
+    assert detections[0]["pixel_y"] == 40   # (20+60)/2
+    assert detections[0]["area_px"] == 20 * 40
+    assert detections[0]["severity"] == 0.9

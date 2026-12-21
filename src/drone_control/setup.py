@@ -34,6 +34,14 @@ setup(
         'test': [
             'pytest',
         ],
+        # Optional: only needed if STRESS_MODEL_WEIGHTS_PATH is configured
+        # to point at trained YOLOv8 weights (vision_detector.py) -- no such
+        # weights ship with this codebase yet. Not in install_requires since
+        # it's a heavy dependency unused by every deployment today, which
+        # still runs the classical HSV detector.
+        'yolo': [
+            'ultralytics',
+        ],
     },
     entry_points={
         'console_scripts': [
