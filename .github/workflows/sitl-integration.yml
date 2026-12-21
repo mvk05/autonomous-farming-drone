@@ -1,0 +1,42 @@
+name: SITL integration tests
+
+# Builds PX4 SITL and runs the live integration tests in
+# src/drone_control/test/sitl/ against it, inside a real ROS2 image (so
+# rclpy is genuinely available -- no stub needed here, unlike local
+# sandbox testing without a ROS2 install).
+#
+# Runs on a schedule and manually rather than on every push: a full PX4
+# SITL build + flight is slow (tens of minutes), so the fast unit suite
+# (ros-ci.yml) is what runs on every push/PR; this one is the deeper,
+# slower regression net for the behaviors it specifically covers (full
+# grid_mission flight, the mission_guard pause/resume race).
+on:
+  schedule:
+    - cron: '0 10 * * 1'  # weekly, Monday 10:00 UTC
+  workflow_dispatch: {}
+
+jobs:
+  sitl-integration:
+    runs-on: ubuntu-22.04
+    container: ros:humble-ros-base
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install PX4 build dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+              git make cmake g++ python3-pip python3-venv \
+              ninja-build rsync
+
+      - name: Cache PX4 SITL build
+        uses: actions/cache@v4
+        with:
+          path: ~/PX4-Autopilot
+          key: px4-sitl-${{ runner.os }}-${{ hashFiles('.github/workflows/sitl-integration.yml') }}
+
+      - name: Run SITL integration tests
+        run: |
+          source /opt/ros/humble/setup.bash
+          Tools/run_sitl_integration_tests.sh

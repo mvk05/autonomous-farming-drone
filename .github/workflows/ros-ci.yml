@@ -1,0 +1,32 @@
+name: Unit tests
+
+# Fast unit test suite (no SITL, no live hardware) -- runs the pure-logic
+# tests under src/drone_control/test/ (everything except test/sitl/, which
+# pytest.ini excludes by default). This is the net that would have caught
+# the battery-percent scaling regression this project shipped once already
+# (see preflight.py's history) -- it runs on every push/PR, unlike the
+# much slower sitl-integration.yml.
+on:
+  push:
+  pull_request:
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-22.04
+    container: ros:humble-ros-base
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install package + test dependencies
+        working-directory: src/drone_control
+        run: |
+          source /opt/ros/humble/setup.bash
+          apt-get update && apt-get install -y --no-install-recommends python3-pip
+          pip install -e . --quiet
+          pip install mavsdk pymavlink opencv-python-headless numpy pytest --quiet
+
+      - name: Run unit tests
+        working-directory: src/drone_control
+        run: |
+          source /opt/ros/humble/setup.bash
+          python3 -m pytest test/ -v
