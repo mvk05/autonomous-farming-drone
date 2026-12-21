@@ -53,12 +53,15 @@ async def check_gps_lock(drone: System) -> PreflightResult:
 
 async def check_battery(drone: System) -> PreflightResult:
     battery = await _first(drone.telemetry.battery())
-    # MAVSDK's Battery.remaining_percent is a 0.0-1.0 FRACTION, not 0-100 --
-    # comparing it directly against MIN_BATTERY_REMAINING_PERCENT (30.0) was
-    # comparing a value capped at 1.0 against a threshold of 30.0, so this
-    # check could never pass regardless of true battery level. Convert to a
-    # percent before comparing/logging.
-    remaining_pct = battery.remaining_percent * 100.0
+    # Battery.remaining_percent is already on a 0-100 scale per MAVSDK's own
+    # telemetry.proto ("Estimated battery remaining (range: 0 to 100)"),
+    # confirmed directly against a live PX4 SITL instance (remaining_percent
+    # == 100.0 for a full battery, not 1.0). An earlier version of this check
+    # multiplied by 100 based on a mistaken assumption that this was a 0.0-1.0
+    # fraction -- that made the check report nonsense (e.g. "10000%") and
+    # pass unconditionally regardless of true battery level, which is worse
+    # than useless for a safety gate. Compare directly, no conversion.
+    remaining_pct = battery.remaining_percent
     ok = remaining_pct >= MIN_BATTERY_REMAINING_PERCENT
     detail = f"remaining={remaining_pct:.0f}%"
     return PreflightResult("Battery level", ok, detail)
