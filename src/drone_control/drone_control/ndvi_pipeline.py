@@ -24,29 +24,46 @@ def _edge_map(gray: np.ndarray) -> np.ndarray:
     return cv2.normalize(mag, None, 0, 255, cv2.NORM_MINMAX)
 
 
-def align_nir_to_red(red_gray: np.ndarray, nir_gray: np.ndarray) -> np.ndarray:
+def align_nir_to_red(red_gray: np.ndarray, nir_gray: np.ndarray) -> tuple[np.ndarray, bool]:
     """Warp the NIR image onto the red camera's frame.
 
     Two separate camera bodies never share an optical center, so raw pixels
     won't line up even if both point the same direction. ECC recovers an
     affine warp that maximizes correlation between edge maps of the two
     images, which works regardless of the exact baseline/lens offset.
+
+    Returns (aligned_nir, ok). ECC genuinely fails to converge on real image
+    pairs (low texture, exposure mismatch between the two camera bodies,
+    large misalignment) -- cv2.findTransformECC raises cv2.error in that
+    case. Rather than let one bad frame crash an entire batch run, this
+    catches that failure and falls back to the unaligned NIR image resized
+    to match, with ok=False so the caller can flag/skip that frame's NDVI
+    as unreliable instead of silently trusting a misregistered result.
     """
     warp_matrix = np.eye(2, 3, dtype=np.float32)
     criteria = (cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_COUNT, 200, 1e-6)
-    _, warp_matrix = cv2.findTransformECC(
-        _edge_map(red_gray),
-        _edge_map(nir_gray),
-        warp_matrix,
-        cv2.MOTION_AFFINE,
-        criteria,
-    )
-    return cv2.warpAffine(
+    try:
+        _, warp_matrix = cv2.findTransformECC(
+            _edge_map(red_gray),
+            _edge_map(nir_gray),
+            warp_matrix,
+            cv2.MOTION_AFFINE,
+            criteria,
+        )
+    except cv2.error as exc:
+        print(f"WARNING: NIR/red alignment (ECC) did not converge ({exc}); "
+              f"falling back to an unaligned resize. NDVI for this frame may "
+              f"be misregistered -- treat it as lower confidence.")
+        resized = cv2.resize(nir_gray, (red_gray.shape[1], red_gray.shape[0]))
+        return resized, False
+
+    aligned = cv2.warpAffine(
         nir_gray,
         warp_matrix,
         (red_gray.shape[1], red_gray.shape[0]),
         flags=cv2.INTER_LINEAR + cv2.WARP_INVERSE_MAP,
     )
+    return aligned, True
 
 
 def compute_ndvi(red: np.ndarray, nir: np.ndarray) -> np.ndarray:
@@ -120,7 +137,9 @@ def main():
         nir = cv2.imread(args.nir_image, cv2.IMREAD_GRAYSCALE)
         if red is None or nir is None:
             raise SystemExit("Could not read one of the input images")
-        nir = align_nir_to_red(red, nir)
+        nir, aligned_ok = align_nir_to_red(red, nir)
+        if not aligned_ok:
+            print("Continuing with the unaligned fallback -- see warning above.")
     else:
         bgr_image = cv2.imread(args.rgn_image, cv2.IMREAD_COLOR)
         if bgr_image is None:

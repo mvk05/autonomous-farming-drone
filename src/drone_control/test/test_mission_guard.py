@@ -1,4 +1,8 @@
-from drone_control.mission_guard import closest_forward_obstacle_cm
+from drone_control.mission_guard import (
+    MissionGuardNode,
+    SCAN_STALE_TIMEOUT_S,
+    closest_forward_obstacle_cm,
+)
 from drone_control.obstacle_bridge import OBSTACLE_MAX_DISTANCE_M, OBSTACLE_SECTOR_COUNT
 
 NO_OBSTACLE_CM = int(OBSTACLE_MAX_DISTANCE_M * 100) + 1
@@ -45,3 +49,34 @@ def test_closest_of_multiple_obstacles_in_cone_wins():
     sectors[1] = 120
     sectors[71] = 250
     assert closest_forward_obstacle_cm(sectors) == 120
+
+
+# --- staleness fail-safe (regression tests for the watchdog added on review) ---
+#
+# Constructed via object.__new__ to set only the attributes _scan_is_stale()
+# actually reads, rather than going through Node.__init__ / rclpy / the
+# background MAVSDK connection thread.
+
+def _bare_guard(last_scan_monotonic):
+    guard = object.__new__(MissionGuardNode)
+    guard._last_scan_monotonic = last_scan_monotonic
+    return guard
+
+
+def test_no_scan_ever_received_is_not_considered_stale():
+    # Distinct from "stale": this is "no data yet", handled separately by
+    # the None check in _mavsdk_main before _scan_is_stale() is even called.
+    guard = _bare_guard(None)
+    assert guard._scan_is_stale() is False
+
+
+def test_recent_scan_is_not_stale():
+    import time
+    guard = _bare_guard(time.monotonic())
+    assert guard._scan_is_stale() is False
+
+
+def test_old_scan_is_stale():
+    import time
+    guard = _bare_guard(time.monotonic() - (SCAN_STALE_TIMEOUT_S + 1.0))
+    assert guard._scan_is_stale() is True

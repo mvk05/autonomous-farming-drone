@@ -21,6 +21,7 @@ equivalent (single UART fanned out to all these ports, this one included as
 import asyncio
 import math
 import threading
+import time
 
 import rclpy
 from rclpy.node import Node
@@ -38,6 +39,15 @@ MISSION_GUARD_CONNECTION_URL = "udpout://127.0.0.1:14430"
 SAFETY_DISTANCE_M = 3.0           # untuned placeholder -- flagged for real tuning
 FORWARD_CONE_HALF_WIDTH_DEG = 30  # matches PX4's own CP_GUIDE_ANG default, as a reasonable anchor
 POLL_INTERVAL_S = 0.2
+
+# Fail-safe: if no /scan message has arrived in this long, treat the lidar as
+# dead rather than trusting however-old self._closest_forward_cm happens to
+# be. Without this, a sensor dropout could either leave the mission paused
+# forever (if it died while "too close" was last reported) or -- worse --
+# let the mission silently resume/continue on a stale "clear" reading while
+# genuinely blind ahead. Untuned placeholder; should be a few times a
+# healthy scan period, not guessed independently of the real lidar's rate.
+SCAN_STALE_TIMEOUT_S = 1.0
 
 
 def closest_forward_obstacle_cm(sectors: list, half_width_deg: float = FORWARD_CONE_HALF_WIDTH_DEG,
@@ -64,6 +74,7 @@ class MissionGuardNode(Node):
 
         self._closest_forward_cm = None
         self._paused_by_guard = False
+        self._last_scan_monotonic = None
 
         self.create_subscription(LaserScan, LIDAR_SCAN_TOPIC, self._on_scan, 10)
 
@@ -73,6 +84,12 @@ class MissionGuardNode(Node):
     def _on_scan(self, msg: LaserScan) -> None:
         sectors = laserscan_to_sectors(msg.ranges, msg.angle_min, msg.angle_increment)
         self._closest_forward_cm = closest_forward_obstacle_cm(sectors)
+        self._last_scan_monotonic = time.monotonic()
+
+    def _scan_is_stale(self) -> bool:
+        if self._last_scan_monotonic is None:
+            return False  # distinct from "stale": no scan has ever arrived yet
+        return (time.monotonic() - self._last_scan_monotonic) > SCAN_STALE_TIMEOUT_S
 
     def _run_mavsdk_loop(self):
         asyncio.run(self._mavsdk_main())
@@ -86,6 +103,19 @@ class MissionGuardNode(Node):
 
             if self._closest_forward_cm is None:
                 continue  # no scan data yet
+
+            if self._scan_is_stale():
+                # Fail-safe: a dead/stalled lidar is treated as "obstacle
+                # present," never as "clear" -- never resume on stale data,
+                # and pause if we aren't already.
+                if not self._paused_by_guard:
+                    self.get_logger().error(
+                        f"No /scan data for over {SCAN_STALE_TIMEOUT_S:.1f}s -- "
+                        f"treating as blind/unsafe, pausing mission."
+                    )
+                    await drone.mission.pause_mission()
+                    self._paused_by_guard = True
+                continue
 
             too_close = self._closest_forward_cm < safety_distance_cm
 
