@@ -2,6 +2,8 @@ from drone_control.mission_guard import (
     MissionGuardNode,
     SCAN_STALE_TIMEOUT_S,
     closest_forward_obstacle_cm,
+    closest_rear_obstacle_cm,
+    closest_obstacle_in_cone_cm,
 )
 from drone_control.obstacle_bridge import OBSTACLE_MAX_DISTANCE_M, OBSTACLE_SECTOR_COUNT
 
@@ -51,35 +53,71 @@ def test_closest_of_multiple_obstacles_in_cone_wins():
     assert closest_forward_obstacle_cm(sectors) == 120
 
 
+# --- rear cone (two-lidar coverage) ---
+
+def test_obstacle_directly_behind_is_detected_by_rear_cone_not_forward():
+    sectors = clear_sectors()
+    sectors[36] = 90  # 180 degrees -- directly behind
+    assert closest_rear_obstacle_cm(sectors) == 90
+    assert closest_forward_obstacle_cm(sectors) == NO_OBSTACLE_CM
+
+
+def test_obstacle_ahead_is_not_seen_by_rear_cone():
+    sectors = clear_sectors()
+    sectors[0] = 90
+    assert closest_rear_obstacle_cm(sectors) == NO_OBSTACLE_CM
+
+
+def test_rear_cone_wraps_correctly_around_its_own_center():
+    sectors = clear_sectors()
+    # 155 degrees -- 25 degrees off dead-behind (180), within the 30-degree
+    # half-width cone centered on the rear -> sector 31 (155/5).
+    sectors[31] = 175
+    assert closest_rear_obstacle_cm(sectors) == 175
+
+
+def test_closest_obstacle_in_cone_cm_with_center_zero_matches_forward_helper():
+    sectors = clear_sectors()
+    sectors[2] = 220
+    assert closest_obstacle_in_cone_cm(sectors, center_deg=0.0) == closest_forward_obstacle_cm(sectors)
+
+
 # --- staleness fail-safe (regression tests for the watchdog added on review) ---
 #
 # Constructed via object.__new__ to set only the attributes _scan_is_stale()
 # actually reads, rather than going through Node.__init__ / rclpy / the
 # background MAVSDK connection thread.
 
-def _bare_guard(last_scan_monotonic):
+def _bare_guard(last_front_scan_monotonic, last_rear_scan_monotonic=None):
     guard = object.__new__(MissionGuardNode)
-    guard._last_scan_monotonic = last_scan_monotonic
+    guard._last_front_scan_monotonic = last_front_scan_monotonic
+    guard._last_rear_scan_monotonic = (
+        last_front_scan_monotonic if last_rear_scan_monotonic is None else last_rear_scan_monotonic
+    )
     return guard
 
 
 def test_no_scan_ever_received_is_not_considered_stale():
     # Distinct from "stale": this is "no data yet", handled separately by
     # the None check in _mavsdk_main before _scan_is_stale() is even called.
-    guard = _bare_guard(None)
+    guard = _bare_guard(None, None)
     assert guard._scan_is_stale() is False
 
 
-def test_recent_scan_is_not_stale():
+def test_recent_scans_from_both_sensors_are_not_stale():
     import time
-    guard = _bare_guard(time.monotonic())
+    guard = _bare_guard(time.monotonic(), time.monotonic())
     assert guard._scan_is_stale() is False
 
 
-def test_old_scan_is_stale():
+def test_old_scan_from_either_sensor_alone_is_stale():
     import time
-    guard = _bare_guard(time.monotonic() - (SCAN_STALE_TIMEOUT_S + 1.0))
-    assert guard._scan_is_stale() is True
+    fresh = time.monotonic()
+    old = time.monotonic() - (SCAN_STALE_TIMEOUT_S + 1.0)
+
+    assert _bare_guard(old, fresh)._scan_is_stale() is True
+    assert _bare_guard(fresh, old)._scan_is_stale() is True
+    assert _bare_guard(old, old)._scan_is_stale() is True
 
 
 def test_mission_guard_decision_pauses_on_transition_into_too_close():

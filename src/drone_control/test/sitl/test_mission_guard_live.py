@@ -11,6 +11,12 @@ obstacle while mission_guard's internal state incorrectly believed it was
 paused. With the fix (pause_mission() reissued every poll while
 blocked/stale, not only on the transition), the mission must stay at
 progress 0 for as long as the obstacle remains in place.
+
+This vehicle has two lidars (front + rear -- see obstacle_bridge.py's
+docstring and HARDWARE.md); mission_guard.py only starts acting once it's
+heard from both at least once (see its None-gating in _mavsdk_main), so this
+test publishes a clear rear scan throughout even though the race itself only
+involves the front one.
 """
 
 import asyncio
@@ -21,8 +27,13 @@ import rclpy
 from sensor_msgs.msg import LaserScan
 
 from drone_control.drone_controller import connect_and_prepare
-from drone_control.obstacle_bridge import ObstacleBridgeNode, LIDAR_SCAN_TOPIC
-from drone_control.mission_guard import MissionGuardNode
+from drone_control.obstacle_bridge import (
+    ObstacleBridgeNode,
+    FRONT_LIDAR_SCAN_TOPIC,
+    REAR_LIDAR_SCAN_TOPIC,
+    merge_sectors,
+)
+from drone_control.mission_guard import MissionGuardNode, closest_forward_obstacle_cm
 from drone_control.grid_mission import run_grid_mission, GridMissionNode
 
 pytestmark = pytest.mark.sitl
@@ -48,12 +59,17 @@ def _make_scan(close: bool) -> LaserScan:
 async def _run_race_scenario():
     obstacle_node = ObstacleBridgeNode()
     guard_node = MissionGuardNode()
-    publisher = obstacle_node.create_publisher(LaserScan, LIDAR_SCAN_TOPIC, 10)
+    front_publisher = obstacle_node.create_publisher(LaserScan, FRONT_LIDAR_SCAN_TOPIC, 10)
+    rear_publisher = obstacle_node.create_publisher(LaserScan, REAR_LIDAR_SCAN_TOPIC, 10)
 
+    # Rear lidar stays clear for the whole test -- only the front race matters
+    # here -- but mission_guard won't act at all until it's heard from both
+    # (see module docstring), so this has to keep publishing throughout.
+    rear_publisher.publish(_make_scan(close=False))
     await asyncio.sleep(3)  # let mission_guard's MAVSDK thread connect
 
     # THE RACE: obstacle present before any mission exists.
-    publisher.publish(_make_scan(close=True))
+    front_publisher.publish(_make_scan(close=True))
     await asyncio.sleep(2)
 
     mission_node = GridMissionNode()
@@ -71,18 +87,21 @@ async def _run_race_scenario():
     safety_distance_cm = 300  # mission_guard.SAFETY_DISTANCE_M, in cm
     for _ in range(20):
         await asyncio.sleep(1.0)
+        rear_publisher.publish(_make_scan(close=False))  # keep the rear reading fresh
         assert guard_node._paused_by_guard is True, (
             "mission_guard did not report paused while the obstacle was still present"
         )
-        assert guard_node._closest_forward_cm is not None
-        assert guard_node._closest_forward_cm < safety_distance_cm
+        merged = merge_sectors(guard_node._front_sectors, guard_node._rear_sectors)
+        closest_cm = closest_forward_obstacle_cm(merged)
+        assert closest_cm < safety_distance_cm
 
-    publisher.publish(_make_scan(close=False))
-    # Keep publishing "clear" so the staleness watchdog doesn't re-trip
-    # between polls (a real lidar driver publishes continuously).
+    front_publisher.publish(_make_scan(close=False))
+    # Keep publishing "clear" on both so the staleness watchdog doesn't
+    # re-trip between polls (a real lidar driver publishes continuously).
     for _ in range(20):
         await asyncio.sleep(0.5)
-        publisher.publish(_make_scan(close=False))
+        front_publisher.publish(_make_scan(close=False))
+        rear_publisher.publish(_make_scan(close=False))
 
     assert guard_node._paused_by_guard is False, (
         "mission_guard never resumed after the obstacle cleared"

@@ -4,6 +4,17 @@
 Camera-agnostic: works with any red/NIR image pair, whether that's a DIY
 NoIR + bandpass filter rig or a survey-grade multispectral camera later on.
 Capture/trigger code (camera-specific) is not part of this module.
+
+DORMANT ON CURRENT HARDWARE: this vehicle's actual camera is a Waveshare/
+Arducam IMX219 CSI module (see HARDWARE.md at the repo root) -- an ordinary
+visible-light sensor with no NIR band, not the multispectral camera this
+pipeline needs a genuine NIR image from. Nothing currently feeds it live
+frames (process_ndvi_survey.py, the one thing that calls it end to end, is a
+standalone offline CLI over pre-captured image pairs, not wired into any
+running node). The algorithm itself is kept as-is and still tested, since
+it's genuinely camera-agnostic -- it just has no real NIR source to run
+against on this hardware today. vision_detector.py's classical HSV / YOLOv8
+path is what's actually live, and only needs ordinary RGB frames.
 """
 
 import argparse

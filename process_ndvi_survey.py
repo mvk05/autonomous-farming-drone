@@ -4,6 +4,13 @@ process_ndvi_survey.py — batch-process a dual-camera (red + NIR) survey into
 the same field health map process_survey.py writes, via NDVI instead of the
 single-camera HSV detector.
 
+DORMANT ON CURRENT HARDWARE: this vehicle's camera (a Waveshare/Arducam
+IMX219 CSI module -- see HARDWARE.md at the repo root) is ordinary RGB, with
+no NIR band -- it can't produce the red/NIR image pairs this script needs.
+Kept for if a multispectral camera gets added later; process_survey.py
+(single-camera HSV) is the pipeline that actually runs on this hardware
+today.
+
 Mirrors process_survey.py's shape (directory of per-frame metadata + images,
 written to the same canonical FIELD_MAP_PATH FieldHealthMap uses, read by
 mission_replanner.py) but for a dual-camera rig: each frame's metadata names

@@ -22,21 +22,15 @@ MISSION_ALTITUDE_M = 10.0
 MISSION_SPEED_MS = 4.0
 ACCEPTANCE_RADIUS_M = 3.0
 
-# Distance-based camera trigger, handled by PX4's camera_trigger driver (TRIG_MODE=4,
-# see config/camera_trigger.params) firing a PWM pulse over the camera's HDMI trigger
-# cable. Needs tuning to the camera's FOV and MISSION_ALTITUDE_M for the desired image
-# overlap once the camera is in hand -- this default is an untuned placeholder.
-#
-# NOT double-triggering: TRIG_MODE=4 is literally PX4's "Distance based, on
-# command (Survey mode)" (confirmed directly in PX4's own source --
-# src/drivers/camera_trigger/camera_trigger_params.yaml) -- the driver does
-# nothing at all in this mode until a mission item's START_PHOTO_DISTANCE
-# (MAV_CMD_DO_SET_CAM_TRIGG_DIST, set on the first item below) turns
-# triggering on, and STOP_PHOTO_DISTANCE (on the last item) turns it back
-# off. Setting both the PX4 param and the mission item to the same distance
-# isn't redundant configuration -- it's the required pairing for this mode;
-# the param alone does nothing without the mission item's "on" command.
-CAMERA_TRIGGER_DISTANCE_M = 5.0
+# This vehicle's actual camera (a Waveshare/Arducam IMX219 CSI module on the
+# companion computer -- see HARDWARE.md at the repo root) isn't PWM-triggered
+# off a Pixhawk AUX pin at all, unlike the MAPIR-style dual-band camera this
+# repo's config/camera_trigger.params was originally written for (removed --
+# it doesn't apply to this hardware). Capture instead happens independently,
+# continuously, on the companion computer -- see vision_detector.py's own
+# GStreamer capture loop, which runs on its own schedule (DETECTION_INTERVAL_S)
+# regardless of what this mission is doing. So there's no camera_action /
+# camera_photo_distance_m to set on any mission item here.
 
 EARTH_RADIUS_M = 6378137.0
 
@@ -87,10 +81,6 @@ def build_mission_plan(home_lat: float, home_lon: float) -> MissionPlan:
             float('nan'),  # camera_photo_distance_m
             MissionItem.VehicleAction.NONE,
         ))
-
-    items[0].camera_action = MissionItem.CameraAction.START_PHOTO_DISTANCE
-    items[0].camera_photo_distance_m = CAMERA_TRIGGER_DISTANCE_M
-    items[-1].camera_action = MissionItem.CameraAction.STOP_PHOTO_DISTANCE
 
     return MissionPlan(items)
 
