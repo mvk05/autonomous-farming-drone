@@ -53,8 +53,14 @@ async def check_gps_lock(drone: System) -> PreflightResult:
 
 async def check_battery(drone: System) -> PreflightResult:
     battery = await _first(drone.telemetry.battery())
-    ok = battery.remaining_percent >= MIN_BATTERY_REMAINING_PERCENT
-    detail = f"remaining={battery.remaining_percent:.0f}%"
+    # MAVSDK's Battery.remaining_percent is a 0.0-1.0 FRACTION, not 0-100 --
+    # comparing it directly against MIN_BATTERY_REMAINING_PERCENT (30.0) was
+    # comparing a value capped at 1.0 against a threshold of 30.0, so this
+    # check could never pass regardless of true battery level. Convert to a
+    # percent before comparing/logging.
+    remaining_pct = battery.remaining_percent * 100.0
+    ok = remaining_pct >= MIN_BATTERY_REMAINING_PERCENT
+    detail = f"remaining={remaining_pct:.0f}%"
     return PreflightResult("Battery level", ok, detail)
 
 

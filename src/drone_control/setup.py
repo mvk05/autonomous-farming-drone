@@ -14,7 +14,17 @@ setup(
         ('share/' + package_name, ['package.xml']),
         ('share/' + package_name + '/launch', glob.glob('launch/*.launch.py')),
     ],
-    install_requires=['setuptools', 'opencv-python', 'numpy', 'pymavlink'],
+    install_requires=[
+        'setuptools', 'opencv-python', 'numpy', 'pymavlink',
+        # Pinned <4: this code uses the old gRPC-based MAVSDK-Python API
+        # (mavsdk.System, mavsdk.mission.MissionItem, mavsdk.telemetry.FixType).
+        # Since v4, 'mavsdk' on PyPI is a different native binding with no
+        # such submodules -- an unpinned install breaks every MAVSDK-touching
+        # file in this package. mavsdk<4 is a frozen snapshot (no further
+        # updates); the actively maintained continuation of this same API is
+        # the separately-named 'mavsdk-grpc' package, worth migrating to.
+        'mavsdk<4',
+    ],
     zip_safe=True,
     maintainer='mvk',
     maintainer_email='mvk@todo.todo',
