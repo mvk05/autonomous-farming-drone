@@ -91,3 +91,41 @@ def test_from_json_reproduces_same_flagged_cells():
 
     assert restored.origin == original.origin
     assert restored.flagged_cells() == original.flagged_cells()
+
+
+def test_low_confidence_detections_are_counted_per_cell():
+    field_map = FieldHealthMap()
+    field_map.add_detection({**make_detection(ORIGIN_LAT, ORIGIN_LON, 0.9), "low_confidence": True})
+    field_map.add_detection({**make_detection(ORIGIN_LAT, ORIGIN_LON, 0.9), "low_confidence": False})
+    field_map.add_detection(make_detection(ORIGIN_LAT, ORIGIN_LON, 0.9))  # unset -> defaults False
+
+    flagged = field_map.flagged_cells()
+    assert len(flagged) == 1
+    assert flagged[0]["low_confidence_count"] == 1
+    assert flagged[0]["all_low_confidence"] is False
+
+
+def test_all_low_confidence_flag_true_when_every_detection_is_degraded():
+    field_map = FieldHealthMap()
+    for _ in range(2):
+        field_map.add_detection({**make_detection(ORIGIN_LAT, ORIGIN_LON, 0.9), "low_confidence": True})
+
+    flagged = field_map.flagged_cells()
+    assert flagged[0]["low_confidence_count"] == 2
+    assert flagged[0]["all_low_confidence"] is True
+
+
+def test_from_json_reads_pre_low_confidence_field_map_without_error():
+    # A health_map.json written before low_confidence_count existed -- make
+    # sure reading it back doesn't KeyError, and defaults to 0/not-flagged.
+    import json
+    legacy_payload = json.dumps({
+        "origin": {"lat": ORIGIN_LAT, "lon": ORIGIN_LON},
+        "cell_size_m": 2.0,
+        "cells": [{"cell_x": 0, "cell_y": 0, "count": 3, "max_severity": 0.9, "total_severity": 2.7}],
+    })
+    restored = FieldHealthMap.from_json(legacy_payload)
+    flagged = restored.flagged_cells()
+    assert len(flagged) == 1
+    assert flagged[0]["low_confidence_count"] == 0
+    assert flagged[0]["all_low_confidence"] is False

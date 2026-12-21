@@ -75,6 +75,59 @@ def compute_ndvi(red: np.ndarray, nir: np.ndarray) -> np.ndarray:
     return (nir - red) / denom
 
 
+# NDVI below this is "stressed/non-vegetation" enough to flag; above it reads
+# as healthy vegetation. Untuned placeholder -- real crops/soil/lighting need
+# a proper threshold pass against ground-truth, same caveat as
+# vision_detector's HSV hue ranges.
+NDVI_STRESS_THRESHOLD = 0.2
+MIN_NDVI_STRESS_AREA_PX = 200
+
+
+def detect_stress_ndvi(ndvi: np.ndarray, aligned_ok: bool) -> list[dict]:
+    """Find low-NDVI (stressed/bare) regions, in the same per-region dict
+    shape vision_detector.detect_stress() returns (pixel_x, pixel_y, area_px,
+    severity) plus one addition: "low_confidence", set from aligned_ok so a
+    detection built from a frame whose NIR/red alignment fell back (see
+    align_nir_to_red()) is distinguishable downstream -- FieldHealthMap.
+    add_detection() tracks it per-cell so a flagged zone backed entirely by
+    degraded-alignment frames can be treated with appropriate skepticism
+    before committing a replan flight to it.
+
+    severity is how far below the threshold a region's mean NDVI sits,
+    normalized to roughly the same [0, 1] scale detect_stress() uses (0 ==
+    right at the threshold, 1 == at or below NDVI of -1).
+    """
+    stressed_mask = (ndvi < NDVI_STRESS_THRESHOLD).astype(np.uint8) * 255
+    contours, _ = cv2.findContours(stressed_mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+
+    detections = []
+    for contour in contours:
+        area = cv2.contourArea(contour)
+        if area < MIN_NDVI_STRESS_AREA_PX:
+            continue
+
+        x, y, w, h = cv2.boundingRect(contour)
+        # Same convention as vision_detector.detect_stress(): severity is the
+        # stressed-pixel fraction of the region's bounding box, not a raw NDVI
+        # value -- a solid, uniformly-stressed patch reads close to 1.0.
+        bbox_mask = stressed_mask[y:y + h, x:x + w]
+        severity = float(np.count_nonzero(bbox_mask)) / float(bbox_mask.size)
+
+        moments = cv2.moments(contour)
+        centroid_x = int(moments["m10"] / moments["m00"])
+        centroid_y = int(moments["m01"] / moments["m00"])
+
+        detections.append({
+            "pixel_x": centroid_x,
+            "pixel_y": centroid_y,
+            "area_px": float(area),
+            "severity": severity,
+            "low_confidence": not aligned_ok,
+        })
+
+    return detections
+
+
 def _build_red_green_lut() -> np.ndarray:
     lut = np.zeros((256, 1, 3), dtype=np.uint8)
     for i in range(256):

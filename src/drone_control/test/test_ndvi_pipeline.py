@@ -5,7 +5,7 @@ docstring)."""
 
 import numpy as np
 
-from drone_control.ndvi_pipeline import align_nir_to_red, compute_ndvi, ndvi_to_heatmap
+from drone_control.ndvi_pipeline import align_nir_to_red, compute_ndvi, ndvi_to_heatmap, detect_stress_ndvi
 
 
 def test_compute_ndvi_vegetation_like_pixel_is_strongly_positive():
@@ -51,3 +51,35 @@ def test_align_nir_to_red_falls_back_instead_of_raising_when_ecc_cannot_converge
     aligned, ok = align_nir_to_red(red, nir)
     assert ok is False
     assert aligned.shape == red.shape
+
+
+def test_detect_stress_ndvi_finds_a_low_ndvi_region():
+    ndvi = np.full((100, 100), 0.6, dtype=np.float32)   # healthy background
+    ndvi[30:70, 30:70] = 0.05                            # stressed patch, well below threshold
+
+    detections = detect_stress_ndvi(ndvi, aligned_ok=True)
+
+    assert len(detections) == 1
+    assert detections[0]["low_confidence"] is False
+    assert 0.0 < detections[0]["severity"] <= 1.0
+
+
+def test_detect_stress_ndvi_flags_low_confidence_when_alignment_fell_back():
+    ndvi = np.full((100, 100), 0.6, dtype=np.float32)
+    ndvi[30:70, 30:70] = 0.05
+
+    detections = detect_stress_ndvi(ndvi, aligned_ok=False)
+
+    assert len(detections) == 1
+    assert detections[0]["low_confidence"] is True
+
+
+def test_detect_stress_ndvi_healthy_field_has_no_detections():
+    ndvi = np.full((100, 100), 0.6, dtype=np.float32)
+    assert detect_stress_ndvi(ndvi, aligned_ok=True) == []
+
+
+def test_detect_stress_ndvi_small_patch_below_area_floor_is_ignored():
+    ndvi = np.full((100, 100), 0.6, dtype=np.float32)
+    ndvi[10:15, 10:15] = 0.05  # 25px^2, well under MIN_NDVI_STRESS_AREA_PX
+    assert detect_stress_ndvi(ndvi, aligned_ok=True) == []
