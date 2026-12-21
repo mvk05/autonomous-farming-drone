@@ -44,6 +44,7 @@ setup(
             'mission_replanner = drone_control.mission_replanner:main',
             'obstacle_bridge = drone_control.obstacle_bridge:main',
             'mission_guard = drone_control.mission_guard:main',
+            'battery_guard = drone_control.battery_guard:main',
         ],
     },
 )
