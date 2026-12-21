@@ -80,3 +80,54 @@ def test_old_scan_is_stale():
     import time
     guard = _bare_guard(time.monotonic() - (SCAN_STALE_TIMEOUT_S + 1.0))
     assert guard._scan_is_stale() is True
+
+
+def test_mission_guard_decision_pauses_on_transition_into_too_close():
+    from drone_control.mission_guard import mission_guard_decision
+    action, paused, is_new = mission_guard_decision(too_close=True, stale=False, paused_by_guard=False)
+    assert action == 'pause'
+    assert paused is True
+    assert is_new is True
+
+
+def test_mission_guard_decision_keeps_pausing_every_poll_while_still_too_close():
+    # Regression test: reproduced live against PX4 SITL -- an obstacle
+    # present before the mission actually starts leaves pause_mission()
+    # with nothing to pause, but the old code only ever issued it once (on
+    # the transition) and then trusted its own latch forever after, so the
+    # mission flew straight through once it started. Must keep re-issuing
+    # 'pause' every poll while still blocked, not just on the transition.
+    from drone_control.mission_guard import mission_guard_decision
+    action, paused, is_new = mission_guard_decision(too_close=True, stale=False, paused_by_guard=True)
+    assert action == 'pause'
+    assert paused is True
+    assert is_new is False  # already logged this transition, don't log again
+
+
+def test_mission_guard_decision_resumes_once_on_clear_after_being_paused():
+    from drone_control.mission_guard import mission_guard_decision
+    action, paused, is_new = mission_guard_decision(too_close=False, stale=False, paused_by_guard=True)
+    assert action == 'resume'
+    assert paused is False
+    assert is_new is True
+
+
+def test_mission_guard_decision_does_nothing_when_clear_and_never_paused():
+    from drone_control.mission_guard import mission_guard_decision
+    action, paused, is_new = mission_guard_decision(too_close=False, stale=False, paused_by_guard=False)
+    assert action == 'none'
+    assert paused is False
+
+
+def test_mission_guard_decision_stale_scan_pauses_even_if_not_too_close():
+    from drone_control.mission_guard import mission_guard_decision
+    action, paused, is_new = mission_guard_decision(too_close=False, stale=True, paused_by_guard=False)
+    assert action == 'pause'
+    assert paused is True
+
+
+def test_mission_guard_decision_never_resumes_on_stale_data_even_if_previously_paused():
+    from drone_control.mission_guard import mission_guard_decision
+    action, paused, is_new = mission_guard_decision(too_close=False, stale=True, paused_by_guard=True)
+    assert action == 'pause'
+    assert paused is True

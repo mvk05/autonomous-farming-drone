@@ -50,3 +50,30 @@ def test_readings_outside_min_max_range_are_ignored():
     ranges = [0.01, 100.0]  # below min, above max
     sectors = laserscan_to_sectors(ranges, angle_min=0.0, angle_increment=math.radians(1))
     assert all(d == NO_OBSTACLE_CM for d in sectors)
+
+
+def test_importing_obstacle_bridge_selects_a_mavlink_dialect_with_obstacle_distance():
+    """Regression test for a real bug reproduced against live PX4 SITL:
+    pymavlink's mavutil picks its dialect at import time from the MAVLINK20
+    env var, defaulting to MAVLink 1.0 (no OBSTACLE_DISTANCE message at all)
+    if unset -- obstacle_bridge.py crashed on its very first scan callback
+    with AttributeError before this was fixed. Run in a subprocess so this
+    doesn't depend on whichever module happens to import pymavlink.mavutil
+    first within the test suite's own process.
+    """
+    import subprocess
+    import sys
+
+    code = (
+        "import drone_control.obstacle_bridge  # noqa: F401 -- sets MAVLINK20 as a side effect\n"
+        "from pymavlink import mavutil\n"
+        "assert hasattr(mavutil.mavlink, 'MAVLink_obstacle_distance_message'), ("
+        "    'pymavlink dialect selected after importing obstacle_bridge does not '"
+        "    'include OBSTACLE_DISTANCE -- MAVLINK20 env var fix regressed'"
+        ")\n"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", code],
+        capture_output=True, text=True,
+    )
+    assert result.returncode == 0, result.stderr

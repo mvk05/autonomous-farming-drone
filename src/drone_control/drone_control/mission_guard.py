@@ -62,6 +62,40 @@ def closest_forward_obstacle_cm(sectors: list, half_width_deg: float = FORWARD_C
     )
 
 
+def mission_guard_decision(too_close: bool, stale: bool, paused_by_guard: bool):
+    """Pure decision step, no I/O -- easy to unit test.
+
+    Returns (action, new_paused_by_guard, is_new_transition) where action is
+    'pause', 'resume', or 'none'.
+
+    Reproduced live against PX4 SITL: if an obstacle appears before a
+    mission has actually started (e.g. something crosses the lidar's view
+    while the drone is still on the ground), pause_mission() has nothing to
+    pause -- but the old code still latched _paused_by_guard=True from that
+    one call and never issued pause_mission() again while the obstacle
+    stayed in place, since it only called pause on the *transition* into
+    "too close". When the mission started moments later (a separate node,
+    with no knowledge of this latch), it flew straight through the still-
+    present obstacle while this node's internal state incorrectly reported
+    "paused" the whole time.
+
+    Fixed by returning 'pause' on *every* poll while blocked/stale, not only
+    the transition -- pause_mission() is safe to call repeatedly (idempotent
+    on an already-paused mission), so this self-corrects within one poll
+    interval regardless of whether an earlier pause attempt silently had no
+    effect. 'resume' stays transition-only (is_new_transition only matters
+    for 'pause', to log once rather than every 0.2s) since repeatedly
+    calling start_mission() on a mission that's already progressing normally
+    is undesirable, unlike repeating pause.
+    """
+    blocked = stale or too_close
+    if blocked:
+        return 'pause', True, not paused_by_guard
+    if paused_by_guard:
+        return 'resume', False, True
+    return 'none', paused_by_guard, False
+
+
 class MissionGuardNode(Node):
     def __init__(self):
         super().__init__('mission_guard')
@@ -104,31 +138,31 @@ class MissionGuardNode(Node):
             if self._closest_forward_cm is None:
                 continue  # no scan data yet
 
-            if self._scan_is_stale():
-                # Fail-safe: a dead/stalled lidar is treated as "obstacle
-                # present," never as "clear" -- never resume on stale data,
-                # and pause if we aren't already.
-                if not self._paused_by_guard:
-                    self.get_logger().error(
-                        f"No /scan data for over {SCAN_STALE_TIMEOUT_S:.1f}s -- "
-                        f"treating as blind/unsafe, pausing mission."
-                    )
-                    await drone.mission.pause_mission()
-                    self._paused_by_guard = True
-                continue
-
+            stale = self._scan_is_stale()
             too_close = self._closest_forward_cm < safety_distance_cm
+            action, self._paused_by_guard, is_new_transition = mission_guard_decision(
+                too_close, stale, self._paused_by_guard,
+            )
 
-            if too_close and not self._paused_by_guard:
-                self.get_logger().warn(
-                    f"Obstacle {self._closest_forward_cm / 100:.1f}m ahead -- pausing mission."
-                )
+            if action == 'pause':
+                if is_new_transition:
+                    if stale:
+                        self.get_logger().error(
+                            f"No /scan data for over {SCAN_STALE_TIMEOUT_S:.1f}s -- "
+                            f"treating as blind/unsafe, pausing mission."
+                        )
+                    else:
+                        self.get_logger().warn(
+                            f"Obstacle {self._closest_forward_cm / 100:.1f}m ahead -- pausing mission."
+                        )
+                # Reissued every poll while blocked, not just on the
+                # transition -- see mission_guard_decision()'s docstring for
+                # why (a pause with nothing yet to pause must not be trusted
+                # as having taken effect).
                 await drone.mission.pause_mission()
-                self._paused_by_guard = True
-            elif not too_close and self._paused_by_guard:
+            elif action == 'resume':
                 self.get_logger().info("Path clear -- resuming mission.")
                 await drone.mission.start_mission()
-                self._paused_by_guard = False
 
 
 def main(args=None):

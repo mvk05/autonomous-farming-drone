@@ -38,7 +38,18 @@ change between SITL and real hardware.
 """
 
 import math
+import os
 import time
+
+# pymavlink's mavutil picks its MAVLink dialect at *import time*, based on
+# the MAVLINK20 environment variable -- and defaults to the MAVLink 1.0
+# dialect if it's unset, which does not include OBSTACLE_DISTANCE at all.
+# Without this, mav_connection.mav.obstacle_distance_send() raises
+# AttributeError on the very first scan, crashing this node immediately --
+# reproduced directly against live PX4 SITL. Must be set before mavutil is
+# imported anywhere in the process; this is the only file in this package
+# that imports pymavlink, so setting it here first is sufficient.
+os.environ.setdefault('MAVLINK20', '1')
 
 import rclpy
 from rclpy.node import Node
