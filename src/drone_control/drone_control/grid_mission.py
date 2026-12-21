@@ -26,6 +26,16 @@ ACCEPTANCE_RADIUS_M = 3.0
 # see config/camera_trigger.params) firing a PWM pulse over the camera's HDMI trigger
 # cable. Needs tuning to the camera's FOV and MISSION_ALTITUDE_M for the desired image
 # overlap once the camera is in hand -- this default is an untuned placeholder.
+#
+# NOT double-triggering: TRIG_MODE=4 is literally PX4's "Distance based, on
+# command (Survey mode)" (confirmed directly in PX4's own source --
+# src/drivers/camera_trigger/camera_trigger_params.yaml) -- the driver does
+# nothing at all in this mode until a mission item's START_PHOTO_DISTANCE
+# (MAV_CMD_DO_SET_CAM_TRIGG_DIST, set on the first item below) turns
+# triggering on, and STOP_PHOTO_DISTANCE (on the last item) turns it back
+# off. Setting both the PX4 param and the mission item to the same distance
+# isn't redundant configuration -- it's the required pairing for this mode;
+# the param alone does nothing without the mission item's "on" command.
 CAMERA_TRIGGER_DISTANCE_M = 5.0
 
 EARTH_RADIUS_M = 6378137.0

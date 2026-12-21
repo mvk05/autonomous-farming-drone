@@ -10,6 +10,15 @@
 # left at PX4 defaults below -- these need to be measured/tuned against the actual
 # MAPIR HDMI trigger cable during hardware bring-up, not guessed at here.
 #
+# TRIG_MODE=4 ("Distance based, on command (Survey mode)" -- confirmed in
+# PX4's own src/drivers/camera_trigger/camera_trigger_params.yaml) does
+# nothing by itself: it only arms the distance-based trigger while a mission
+# is actively telling it to via MAV_CMD_DO_SET_CAM_TRIGG_DIST / STOP, which
+# is exactly what grid_mission.py's first/last mission items send
+# (CAMERA_TRIGGER_DISTANCE_M). TRIG_DISTANCE here and that constant should
+# stay equal -- this is the required pairing for this mode, not redundant
+# configuration.
+#
 # Vehicle-Id	Component-Id	Name	Value	Type
 1	1	TRIG_INTERFACE	4.000000	6
 1	1	TRIG_MODE	4.000000	6
