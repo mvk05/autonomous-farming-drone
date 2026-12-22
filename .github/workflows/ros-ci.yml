@@ -7,14 +7,10 @@ name: Unit tests
 # (see preflight.py's history) -- it runs on every push/PR, unlike the
 # much slower sitl-integration.yml.
 #
-# Targets ROS2 Foxy (Ubuntu 20.04, Python 3.8), not Humble: the real
-# deployment target is a Jetson Nano (see HARDWARE.md), whose officially-
-# supported ROS2 ceiling is Foxy -- Humble needs Ubuntu 22.04, which isn't
-# realistically available on the original Nano. Running CI on anything newer
-# would validate against a Python/ROS2 combination this vehicle can't
-# actually run (this is also why vision_detector.py and ndvi_pipeline.py
-# have a `from __future__ import annotations` -- Python 3.8 doesn't support
-# their list[dict]/tuple[...] annotation syntax without it).
+# Targets ROS2 Jazzy (Ubuntu 24.04): the real deployment target is a Jetson
+# Orin Nano confirmed running JetPack 7.x / Ubuntu 24.04 (see HARDWARE.md --
+# an earlier version of this comment wrongly assumed the original Jetson
+# Nano capped at Foxy/Ubuntu 20.04, before the actual board was confirmed).
 on:
   push:
   pull_request:
@@ -22,17 +18,17 @@ on:
 jobs:
   unit-tests:
     # runs-on just needs a runner that can pull/run a Docker container --
-    # it's unrelated to the container's own OS below, which is what Foxy
-    # actually needs (Ubuntu 20.04).
+    # it's unrelated to the container's own OS below, which is what Jazzy
+    # actually needs (Ubuntu 24.04).
     runs-on: ubuntu-latest
-    container: ros:foxy-ros-base
+    container: ros:jazzy-ros-base
     steps:
       - uses: actions/checkout@v4
 
       - name: Install package + test dependencies
         working-directory: src/drone_control
         run: |
-          source /opt/ros/foxy/setup.bash
+          source /opt/ros/jazzy/setup.bash
           apt-get update && apt-get install -y --no-install-recommends python3-pip
           pip install -e . --quiet
           pip install mavsdk pymavlink opencv-python-headless numpy pytest --quiet
@@ -40,5 +36,5 @@ jobs:
       - name: Run unit tests
         working-directory: src/drone_control
         run: |
-          source /opt/ros/foxy/setup.bash
+          source /opt/ros/jazzy/setup.bash
           python3 -m pytest test/ -v

@@ -5,9 +5,9 @@ name: SITL integration tests
 # rclpy is genuinely available -- no stub needed here, unlike local
 # sandbox testing without a ROS2 install).
 #
-# Targets ROS2 Foxy (Ubuntu 20.04, Python 3.8), matching ros-ci.yml -- see
-# that workflow's comment and HARDWARE.md for why (the real deployment
-# target, a Jetson Nano, can't realistically run anything newer).
+# Targets ROS2 Jazzy (Ubuntu 24.04), matching ros-ci.yml -- see that
+# workflow's comment and HARDWARE.md for the real deployment target (a
+# Jetson Orin Nano, JetPack 7.x / Ubuntu 24.04).
 #
 # Runs on a schedule and manually rather than on every push: a full PX4
 # SITL build + flight is slow (tens of minutes), so the fast unit suite
@@ -22,7 +22,7 @@ on:
 jobs:
   sitl-integration:
     runs-on: ubuntu-latest
-    container: ros:foxy-ros-base
+    container: ros:jazzy-ros-base
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
@@ -42,5 +42,5 @@ jobs:
 
       - name: Run SITL integration tests
         run: |
-          source /opt/ros/foxy/setup.bash
+          source /opt/ros/jazzy/setup.bash
           Tools/run_sitl_integration_tests.sh

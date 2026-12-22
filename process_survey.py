@@ -23,10 +23,11 @@ A timestamped archival copy is still kept under OUTPUT_DIR for provenance
 of which survey batch produced which map.
 """
 
-# Python 3.8 (ROS2 Foxy's default, matching the Jetson Nano this script runs
-# on -- see HARDWARE.md) evaluates function annotations eagerly and doesn't
-# support the X | Y union syntax below at all (added in 3.10) -- deferring
-# evaluation keeps this importable on 3.8.
+# Defers annotation evaluation -- not currently load-bearing (this script
+# runs on a Jetson Orin Nano on JetPack 7.x / Ubuntu 24.04 / Python 3.12,
+# which natively supports the `X | Y` union syntax below -- see
+# HARDWARE.md), kept as cheap, harmless insurance against ever running this
+# under an older Python where it wouldn't be.
 from __future__ import annotations
 
 import os

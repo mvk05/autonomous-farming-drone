@@ -16,11 +16,11 @@ changing. STRESS_MODEL_WEIGHTS_PATH unset (the current default) means every
 real deployment today still runs the classical detector, exactly as before.
 """
 
-# Python 3.8 (ROS2 Foxy's default, matching this vehicle's Jetson Nano --
-# see HARDWARE.md) evaluates function annotations eagerly and doesn't support
-# subscripting builtin generics (list[dict], tuple[...]) at all -- this file
-# uses that syntax below, so it needs its evaluation deferred to stay
-# importable on 3.8. Everywhere else already supports it as a no-op.
+# Defers annotation evaluation -- not currently load-bearing (this vehicle
+# is a Jetson Orin Nano on JetPack 7.x / Ubuntu 24.04 / Python 3.12, which
+# natively supports the list[dict]/tuple[...] syntax below -- see
+# HARDWARE.md), kept as cheap, harmless insurance against ever running this
+# under an older Python where it wouldn't be.
 from __future__ import annotations
 
 

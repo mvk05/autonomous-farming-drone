@@ -70,8 +70,30 @@ apply to this hardware:
 
 ## Companion computer
 
-Not explicitly named in the repo, but implied by the stack: needs to run
-ROS 2 (CI targets Humble) plus Python with MAVSDK, pymavlink, and OpenCV --
-something in the Raspberry Pi 4/5 or Jetson class, not a microcontroller
-(the IMX219's CSI/Argus capture pipeline in particular assumes a Jetson-
-class board specifically).
+**Jetson Orin Nano**, confirmed running **JetPack 7.x (Ubuntu 24.04)**.
+
+This is a materially more capable board than the original Jetson Nano an
+earlier version of this file wrongly assumed when the camera module (an
+IMX219, which happens to be marketed for either board) was the only hardware
+clue available -- that assumption drove CI to target ROS2 Foxy/Python 3.8,
+which was wrong and has been corrected:
+
+- **ROS2 distro: Jazzy**, the correct pairing for Ubuntu 24.04 (confirmed
+  directly -- this is also what NVIDIA's own JetPack 7.2.1 docs/forums point
+  to). CI (ros-ci.yml, sitl-integration.yml) now targets
+  `ros:jazzy-ros-base`.
+- Python 3.12 ships with Ubuntu 24.04, which supports the `list[dict]` /
+  `str | None` annotation syntax natively -- the `from __future__ import
+  annotations` added to vision_detector.py, ndvi_pipeline.py, and
+  process_survey.py for a Python-3.8-era concern is no longer strictly
+  necessary, but is harmless (a no-op on 3.12) and left in as cheap
+  defensive compatibility.
+- The Orin Nano's real GPU (Ampere, with actual CUDA/TensorRT support)
+  means the YOLOv8 swap-in scaffold in vision_detector.py (currently unused,
+  no trained weights shipped) could genuinely run with hardware
+  acceleration once real weights exist -- unlike the original Nano, where
+  this would have been far more marginal.
+- Its CSI/Argus camera stack is intact and current (unlike worries about a
+  generic/non-Jetson Ubuntu install lacking it), so vision_detector.py's
+  existing `build_camera_pipeline()` (`nvarguscamerasrc`) should work as
+  written.
