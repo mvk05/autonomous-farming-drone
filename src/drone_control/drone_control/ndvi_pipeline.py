@@ -17,6 +17,14 @@ against on this hardware today. vision_detector.py's classical HSV / YOLOv8
 path is what's actually live, and only needs ordinary RGB frames.
 """
 
+# Python 3.8 (ROS2 Foxy's default, matching this vehicle's Jetson Nano --
+# see HARDWARE.md) evaluates function annotations eagerly and doesn't support
+# subscripting builtin generics (list[dict], tuple[...]) at all -- this file
+# uses that syntax below, so it needs its evaluation deferred to stay
+# importable on 3.8. Everywhere else already supports it as a no-op.
+from __future__ import annotations
+
+
 import argparse
 
 import cv2

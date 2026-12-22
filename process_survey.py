@@ -22,6 +22,13 @@ node writes, so mission_replanner.py works the same way after either path.
 A timestamped archival copy is still kept under OUTPUT_DIR for provenance
 of which survey batch produced which map.
 """
+
+# Python 3.8 (ROS2 Foxy's default, matching the Jetson Nano this script runs
+# on -- see HARDWARE.md) evaluates function annotations eagerly and doesn't
+# support the X | Y union syntax below at all (added in 3.10) -- deferring
+# evaluation keeps this importable on 3.8.
+from __future__ import annotations
+
 import os
 
 import cv2
